@@ -62,7 +62,9 @@ func main() {
 	http.HandleFunc("/api/products",getProducts)
 	http.HandleFunc("/api/slow", getSlow)
 	http.HandleFunc("/api/error", getError)
+	http.HandleFunc("/api/bug", bug)
 	
 	log.Println("Fixture API listening on 127.0.0.1:3000")
 	log.Fatal(http.ListenAndServe("127.0.0.1:3000", nil))
+	
 }
