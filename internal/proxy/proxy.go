@@ -1,4 +1,4 @@
-package proxy 
+package proxy
 
 import (
 	"bytes"
@@ -8,51 +8,50 @@ import (
 	"net/url"
 	"time"
 )
-)
 
-  const maxCapturedBytes = 32 * 1024
+const maxCapturedBytes = 32 * 1024
 
-  type captureWriter struct{
+type captureWriter struct {
 	http.ResponseWriter
 	statusCode int
 	start_time time.Time
-	ttfb time.Duration
+	ttfb       time.Duration
 	headerFlag bool
-	buf bytes.Buffer
-	truncated bool 
-  }
+	buf        bytes.Buffer
+	truncated  bool
+}
 
-  func (w *captureWriter) WriteHeader(code int) { 
+func (w *captureWriter) WriteHeader(code int) {
 	if !w.headerFlag {
 		w.statusCode = code
 		w.ttfb = time.Since(w.start_time)
 		w.headerFlag = true
 	}
 	w.ResponseWriter.WriteHeader(code)
-  }
+}
 
-  func (w *captureWriter) Write(b []byte) (int, error) {
+func (w *captureWriter) Write(b []byte) (int, error) {
 
 	if !w.headerFlag {
 		w.WriteHeader(http.StatusOK)
 	}
 	remaining := maxCapturedBytes - w.buf.Len()
-	if remaining>0 {
-		if len(b) <= remaining{
+	if remaining > 0 {
+		if len(b) <= remaining {
 			w.buf.Write(b)
-		}else{
+		} else {
 			w.buf.Write(b[:remaining])
 			w.truncated = true
 		}
-	}else if (len(b)>0){
+	} else if len(b) > 0 {
 		w.truncated = true
 	}
 
 	return w.ResponseWriter.Write(b)
 
-  }
-  
-  func New(targetURL string) (http.Handler, error){
+}
+
+func New(targetURL string) (http.Handler, error) {
 	target, err := url.Parse(targetURL)
 
 	if err != nil {
@@ -60,12 +59,12 @@ import (
 	}
 	rp := httputil.NewSingleHostReverseProxy(target)
 
-	originalDirector := rp.director
-	rp.director = func(req *http.Request){
+	originalDirector := rp.Director
+	rp.Director = func(req *http.Request) {
 		originalDirector(req)
 		req.Header.Del("Accept-Encoding")
 	}
-		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		cw := &captureWriter{
 			ResponseWriter: w,
 			statusCode:     http.StatusOK,
@@ -87,4 +86,4 @@ import (
 			cw.truncated,
 		)
 	}), nil
-  }
+}
