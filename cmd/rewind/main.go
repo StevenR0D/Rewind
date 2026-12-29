@@ -3,6 +3,7 @@ package main
 import (
 	"log"
 	"net/http"
+
 	"github.com/stevenrodriguez/rewind/internal/proxy"
 )
 

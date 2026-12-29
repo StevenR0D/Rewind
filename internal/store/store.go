@@ -1,0 +1,142 @@
+package store
+
+import (
+	"database/sql"
+	_ "embed"
+	"fmt"
+	"os"
+	"path/filepath"
+
+	_ "modernc.org/sqlite"
+)
+
+//go:embed migrations/001_init.sql
+var initSQL string
+
+type Store struct {
+	db *sql.DB
+}
+
+type Capture struct {
+	ID          string
+	StartedAt   int64
+	Method      string
+	Path        string
+	QueryJSON   string
+	Status      int
+	TTFBMs      int64
+	DurationMs  int64
+	ReqHeaders  string
+	ResHeaders  string
+	ReqBody     sql.NullString
+	ResBody     sql.NullString
+	Flags       string
+	Fingerprint string
+}
+
+func Open(dbPath string) (*Store, error) {
+	if err := os.MkdirAll(filepath.Dir(dbPath), 0o755); err != nil {
+		return nil, fmt.Errorf("create db dir: %w", err)
+	}
+
+	db, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return nil, fmt.Errorf("open db: %w", err)
+	}
+
+	if _, err := db.Exec(initSQL); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("run init migration: %w", err)
+	}
+
+	return &Store{db: db}, nil
+}
+
+func (s *Store) Close() error {
+	return s.db.Close()
+}
+
+func (s *Store) InsertCapture(c Capture) error {
+	const q = `
+INSERT INTO captures (
+	id, started_at, method, path, query_json,
+	status, ttfb_ms, duration_ms,
+	req_headers, res_headers,
+	req_body, res_body,
+	flags, fingerprint
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+	_, err := s.db.Exec(q,
+		c.ID,
+		c.StartedAt,
+		c.Method,
+		c.Path,
+		c.QueryJSON,
+		c.Status,
+		c.TTFBMs,
+		c.DurationMs,
+		c.ReqHeaders,
+		c.ResHeaders,
+		c.ReqBody,
+		c.ResBody,
+		c.Flags,
+		c.Fingerprint,
+	)
+	if err != nil {
+		return fmt.Errorf("insert capture: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) ListCaptures(limit int) ([]Capture, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+
+	const q = `
+SELECT
+	id, started_at, method, path, query_json,
+	status, ttfb_ms, duration_ms,
+	req_headers, res_headers,
+	req_body, res_body,
+	flags, fingerprint
+FROM captures
+ORDER BY started_at DESC
+LIMIT ?
+`
+	rows, err := s.db.Query(q, limit)
+	if err != nil {
+		return nil, fmt.Errorf("list captures: %w", err)
+	}
+	defer rows.Close()
+
+	var captures []Capture
+	for rows.Next() {
+		var c Capture
+		if err := rows.Scan(
+			&c.ID,
+			&c.StartedAt,
+			&c.Method,
+			&c.Path,
+			&c.QueryJSON,
+			&c.Status,
+			&c.TTFBMs,
+			&c.DurationMs,
+			&c.ReqHeaders,
+			&c.ResHeaders,
+			&c.ReqBody,
+			&c.ResBody,
+			&c.Flags,
+			&c.Fingerprint,
+		); err != nil {
+			return nil, fmt.Errorf("scan capture: %w", err)
+		}
+		captures = append(captures, c)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("iterate captures: %w", err)
+	}
+
+	return captures, nil
+}

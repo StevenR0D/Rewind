@@ -1,5 +1,7 @@
 -- Rewind SQLite (WAL Mode) Initial Schema
 
+PRAGMA journal_mode = WAL;
+
 CREATE TABLE IF NOT EXISTS captures (
     id           TEXT PRIMARY KEY,          -- UUIDv7
     started_at   INTEGER NOT NULL,          -- Unix epoch ms
@@ -25,7 +27,7 @@ CREATE TABLE IF NOT EXISTS suites (
     id              TEXT PRIMARY KEY,
     name            TEXT NOT NULL UNIQUE,
     description     TEXT NOT NULL DEFAULT '',
-    ignore_paths    TEXT NOT NULL DEFAULT '[]',
+    ignored_json_fields    TEXT NOT NULL DEFAULT '[]',
     latency_pct     REAL NOT NULL DEFAULT 30.0,
     latency_floor   INTEGER NOT NULL DEFAULT 15,
     created_at      INTEGER NOT NULL
@@ -43,7 +45,7 @@ CREATE TABLE IF NOT EXISTS test_cases (
     expected_headers    TEXT NOT NULL DEFAULT '{}',
     expected_body       TEXT,
     baseline_ttfb_ms    INTEGER NOT NULL,
-    ignore_paths        TEXT NOT NULL DEFAULT '[]',
+    ignored_json_fields    TEXT NOT NULL DEFAULT '[]',
     created_at          INTEGER NOT NULL
 );
 
