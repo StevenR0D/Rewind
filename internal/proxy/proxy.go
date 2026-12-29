@@ -2,8 +2,12 @@ package proxy
 
 import (
 	"bytes"
+	"log"
 	"net/http"
+	"net/http/httputil"
+	"net/url"
 	"time"
+)
 )
 
   const maxCapturedBytes = 32 * 1024
@@ -46,4 +50,41 @@ import (
 
 	return w.ResponseWriter.Write(b)
 
+  }
+  
+  func New(targetURL string) (http.Handler, error){
+	target, err := url.Parse(targetURL)
+
+	if err != nil {
+		return nil, err
+	}
+	rp := httputil.NewSingleHostReverseProxy(target)
+
+	originalDirector := rp.director
+	rp.director = func(req *http.Request){
+		originalDirector(req)
+		req.Header.Del("Accept-Encoding")
+	}
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		cw := &captureWriter{
+			ResponseWriter: w,
+			statusCode:     http.StatusOK,
+			start_time:     time.Now(),
+		}
+
+		rp.ServeHTTP(cw, r)
+
+		duration := time.Since(cw.start_time)
+
+		log.Printf("%s %s?%s status=%d ttfb=%v duration=%v bytes=%d truncated=%v",
+			r.Method,
+			r.URL.Path,
+			r.URL.RawQuery,
+			cw.statusCode,
+			cw.ttfb,
+			duration,
+			cw.buf.Len(),
+			cw.truncated,
+		)
+	}), nil
   }
