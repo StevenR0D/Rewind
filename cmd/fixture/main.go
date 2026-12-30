@@ -34,22 +34,22 @@ func getError(w http.ResponseWriter, r *http.Request) {
 }
 
 func bug(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application")
+	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusOK)
 
-	if os.Getenv("BUG_MODE") == "true" {
-		json.NewEncoder(w).Encode(
-			map[string]any{
-				"id":          1,
-				"name":        "Go Programming Book",
-				"price_cents": 2400})
-	} else {
+	if os.Getenv("BUG_MODE") == "1" {
 		json.NewEncoder(w).Encode(
 			map[string]any{
 				"id":       1,
 				"name":     "Go Programming Book",
 				"price":    2400,
 				"discount": nil})
+	} else {
+		json.NewEncoder(w).Encode(
+			map[string]any{
+				"id":          1,
+				"name":        "Go Programming Book",
+				"price_cents": 2400})
 	}
 }
 

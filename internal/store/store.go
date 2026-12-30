@@ -23,7 +23,7 @@ type Capture struct {
 	Method       string
 	Path         string
 	QueryJSON    string
-	Status       int
+	Status_Code  int
 	TTFBMs       int64
 	DurationMs   int64
 	ReqHeaders   string
@@ -60,10 +60,10 @@ func (s *Store) InsertCapture(c Capture) error {
 	const q = `
 INSERT INTO captures (
 	id, started_at, method, path, query_json,
-	status, ttfb_ms, duration_ms,
+	status_code, ttfb_ms, duration_ms,
 	req_headers, res_headers,
 	req_body, res_body,
-	flags, fingerprint
+	warning_flags, fingerprint
 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 	_, err := s.db.Exec(q,
@@ -72,7 +72,7 @@ INSERT INTO captures (
 		c.Method,
 		c.Path,
 		c.QueryJSON,
-		c.Status,
+		c.Status_Code,
 		c.TTFBMs,
 		c.DurationMs,
 		c.ReqHeaders,
@@ -96,10 +96,10 @@ func (s *Store) ListCaptures(limit int) ([]Capture, error) {
 	const q = `
 SELECT
 	id, started_at, method, path, query_json,
-	status, ttfb_ms, duration_ms,
+	status_code, ttfb_ms, duration_ms,
 	req_headers, res_headers,
 	req_body, res_body,
-	flags, fingerprint
+	warning_flags, fingerprint
 FROM captures
 ORDER BY started_at DESC
 LIMIT ?
@@ -119,7 +119,7 @@ LIMIT ?
 			&c.Method,
 			&c.Path,
 			&c.QueryJSON,
-			&c.Status,
+			&c.Status_Code,
 			&c.TTFBMs,
 			&c.DurationMs,
 			&c.ReqHeaders,

@@ -90,7 +90,7 @@ func New(targetURL string, maxBytes int, s *store.Store) (http.Handler, error) {
 			StartedAt:   cw.start_time.UnixMilli(),
 			Method:      r.Method,
 			Path:        r.URL.Path,
-			Status:      cw.statusCode,
+			Status_Code: cw.statusCode,
 			TTFBMs:      cw.ttfb.Milliseconds(),
 			DurationMs:  duration.Milliseconds(),
 			ReqHeaders:  "{}",
@@ -112,6 +112,7 @@ func New(targetURL string, maxBytes int, s *store.Store) (http.Handler, error) {
 
 		if cw.truncated {
 			capture.WarningFlags = "truncated"
+			capture.ResBody = sql.NullString{String: "", Valid: false}
 		}
 
 		if err := s.InsertCapture(capture); err != nil {
