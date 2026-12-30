@@ -111,7 +111,7 @@ func New(targetURL string, maxBytes int, s *store.Store) (http.Handler, error) {
 		capture.QueryJSON = queryJSON
 
 		if cw.truncated {
-			capture.Flags = "truncated"
+			capture.WarningFlags = "truncated"
 		}
 
 		if err := s.InsertCapture(capture); err != nil {

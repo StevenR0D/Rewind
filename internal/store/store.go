@@ -18,20 +18,20 @@ type Store struct {
 }
 
 type Capture struct {
-	ID          string
-	StartedAt   int64
-	Method      string
-	Path        string
-	QueryJSON   string
-	Status      int
-	TTFBMs      int64
-	DurationMs  int64
-	ReqHeaders  string
-	ResHeaders  string
-	ReqBody     sql.NullString
-	ResBody     sql.NullString
-	Flags       string
-	Fingerprint string
+	ID           string
+	StartedAt    int64
+	Method       string
+	Path         string
+	QueryJSON    string
+	Status       int
+	TTFBMs       int64
+	DurationMs   int64
+	ReqHeaders   string
+	ResHeaders   string
+	ReqBody      sql.NullString
+	ResBody      sql.NullString
+	WarningFlags string
+	Fingerprint  string
 }
 
 func Open(dbPath string) (*Store, error) {
@@ -79,7 +79,7 @@ INSERT INTO captures (
 		c.ResHeaders,
 		c.ReqBody,
 		c.ResBody,
-		c.Flags,
+		c.WarningFlags,
 		c.Fingerprint,
 	)
 	if err != nil {
@@ -126,7 +126,7 @@ LIMIT ?
 			&c.ResHeaders,
 			&c.ReqBody,
 			&c.ResBody,
-			&c.Flags,
+			&c.WarningFlags,
 			&c.Fingerprint,
 		); err != nil {
 			return nil, fmt.Errorf("scan capture: %w", err)
