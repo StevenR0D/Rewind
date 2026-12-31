@@ -1,16 +1,17 @@
 // Package sanitizer hides secrets before anything is saved to disk, and
-// fingerprints requests so repeats can be spotted.
+// fingerprints requests so ones of the same kind can be grouped.
 package sanitizer
 
 import (
 	"bytes"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"regexp"
+	"slices"
+	"strings"
 
 	"github.com/stevenrodriguez/rewind/internal/store"
 )
@@ -54,8 +55,8 @@ func Capture(c store.Capture) store.Capture {
 		}
 	}
 
-	// This must come after the query is cleaned, so the hash never depends on
-	// a secret.
+	// The fingerprint uses only the names of the query parameters, so it never
+	// contains a secret value.
 	c.Fingerprint = Fingerprint(c.Method, c.Path, c.QueryJSON)
 	return c
 }
@@ -91,11 +92,20 @@ func JSON(body []byte) ([]byte, error) {
 	return bytes.TrimSpace(out.Bytes()), nil // Encode adds a newline
 }
 
-// Fingerprint returns the same SHA-256 hash for the same method, path and
-// query. Pass a query that has already been cleaned.
+// Fingerprint describes the kind of request: the method, the path and the sorted
+// names of the query parameters, such as "GET /api/products?category&page". The
+// values are left out, so ?category=books and ?category=shoes match.
 func Fingerprint(method, path, queryJSON string) string {
-	sum := sha256.Sum256([]byte(method + "\n" + path + "\n" + queryJSON))
-	return hex.EncodeToString(sum[:])
+	signature := method + " " + path
+
+	var query map[string]any
+	if err := json.Unmarshal([]byte(queryJSON), &query); err != nil || len(query) == 0 {
+		return signature
+	}
+
+	// Go loops over maps in random order, so sort to get the same result each time.
+	names := slices.Sorted(maps.Keys(query))
+	return signature + "?" + strings.Join(names, "&")
 }
 
 // redact walks a decoded JSON value. secret is true once we are underneath a

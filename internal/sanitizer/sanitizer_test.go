@@ -87,21 +87,49 @@ func TestCaptureDropsBodyThatIsNotJSON(t *testing.T) {
 }
 
 func TestFingerprint(t *testing.T) {
-	request := func(path, query string) string {
-		return Capture(store.Capture{Method: "GET", Path: path, QueryJSON: query}).Fingerprint
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		query  string
+		want   string
+	}{
+		{"no query", "GET", "/api/products", `{}`, "GET /api/products"},
+		{"value is left out", "GET", "/api/products", `{"category":["books"]}`, "GET /api/products?category"},
+		{"names are sorted", "GET", "/api/products", `{"page":["2"],"category":["books"]}`, "GET /api/products?category&page"},
+		{"repeated parameter is listed once", "GET", "/api/products", `{"tag":["a","b"]}`, "GET /api/products?tag"},
+		{"different path", "GET", "/api/orders", `{"category":["books"]}`, "GET /api/orders?category"},
+		{"different method", "HEAD", "/api/products", `{"category":["books"]}`, "HEAD /api/products?category"},
+		{"unreadable query", "GET", "/api/products", `{"category":`, "GET /api/products"},
 	}
 
-	base := request("/a", `{"x":["1"],"y":["2"]}`)
-	if len(base) != 64 {
-		t.Errorf("length = %d, want 64", len(base))
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Fingerprint(tt.method, tt.path, tt.query); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
 	}
-	if base != request("/a", `{"y":["2"],"x":["1"]}`) {
-		t.Error("parameter order should not matter")
-	}
-	if base == request("/b", `{"x":["1"],"y":["2"]}`) {
-		t.Error("a different path should change the fingerprint")
-	}
-	if request("/a", `{"token":["one"]}`) != request("/a", `{"token":["two"]}`) {
-		t.Error("a secret's value should not affect the fingerprint")
-	}
+
+	t.Run("books and shoes match", func(t *testing.T) {
+		books := Fingerprint("GET", "/api/products", `{"category":["books"]}`)
+		shoes := Fingerprint("GET", "/api/products", `{"category":["shoes"]}`)
+		if books != shoes {
+			t.Errorf("%q and %q should be the same", books, shoes)
+		}
+	})
+
+	t.Run("secret value never appears", func(t *testing.T) {
+		query := `{"api_key":["hunter2"]}`
+		want := "GET /api/products?api_key"
+
+		// Check the raw query too, not only one that Capture has cleaned.
+		if got := Fingerprint("GET", "/api/products", query); got != want {
+			t.Errorf("raw query: got %q, want %q", got, want)
+		}
+		c := Capture(store.Capture{Method: "GET", Path: "/api/products", QueryJSON: query})
+		if c.Fingerprint != want {
+			t.Errorf("through Capture: got %q, want %q", c.Fingerprint, want)
+		}
+	})
 }

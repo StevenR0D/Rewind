@@ -21,7 +21,7 @@ make run-proxy
 - `cmd/fixture` — Deterministic local test API (healthy, slow, 500, renamed-key routes)
 - `internal/proxy` — Loopback HTTP reverse proxy with bounded body teeing & TTFB timing
 - `internal/queue` — Bounded 256-slot channel, atomic 16 MiB byte budget, batch writers
-- `internal/sanitizer` — Default denylist redaction & SHA-256 request fingerprinting
+- `internal/sanitizer` — Default denylist redaction & readable request fingerprints
 - `internal/store` — SQLite (WAL mode) schema, migrations, and cursor pagination
 - `internal/diff` — Recursive JSON diff engine (`missing` vs `null`, `ignore_paths`, float epsilon)
 - `internal/replay` — Bounded concurrent `GET`/`HEAD` replay runner
