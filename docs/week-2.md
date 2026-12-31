@@ -18,8 +18,12 @@ stored as JSON too, so the same function cleans them.
 - It only knows names. A secret under an unrelated name, like `"data": "sk_live_…"`,
   or inside the URL path is not caught. To cover more names, add to `secretWords`.
 
-**Fingerprints** (`Fingerprint`, same file). A SHA-256 hash of the method, path and
-cleaned query. The same request always gets the same hash.
+**Fingerprints** (`Fingerprint`, same file). The method, path and sorted names of
+the query parameters, such as `GET /api/products?category&page`. The values are left
+out, so `?category=books` and `?category=shoes` get the same fingerprint.
+
+A fingerprint means "same kind of request", not "same request". To match the exact
+same request, compare `query_json` as well.
 
 **24-hour cleanup** (`internal/store/cleanup.go`). Deletes old captures 500 at a
 time, and only from the `captures` table.
@@ -47,6 +51,6 @@ deleted, err := s.DeleteOldCaptures(ctx, time.Now().Add(-store.CaptureMaxAge))
 
 ## Review questions
 
-1. Why is the fingerprint computed after the query is cleaned, not before?
+1. Why does `Fingerprint` sort the parameter names?
 2. Why does cleanup delete in batches instead of with one big `DELETE`?
 3. Why must replay use the same `JSON` function on the live response?

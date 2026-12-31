@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS captures (
     req_body     TEXT,
     res_body     TEXT,
     warning_flags        TEXT NOT NULL DEFAULT '[]',
-    fingerprint  TEXT NOT NULL --this is the method /path/query_json
+    fingerprint  TEXT NOT NULL -- method, path and sorted query names, such as GET /api/products?category&page
 );
 
 CREATE INDEX IF NOT EXISTS idx_captures_started ON captures(started_at DESC, id DESC);
