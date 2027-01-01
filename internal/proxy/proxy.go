@@ -4,13 +4,15 @@ import (
 	"bytes"
 	"database/sql"
 	"encoding/json"
-	"fmt"
 	"log"
 	"net/http"
 	"net/http/httputil"
 	"net/url"
 	"time"
 
+	"github.com/google/uuid"
+
+	"github.com/stevenrodriguez/rewind/internal/queue"
 	"github.com/stevenrodriguez/rewind/internal/store"
 )
 
@@ -70,6 +72,9 @@ func New(targetURL string, maxBytes int, s *store.Store) (http.Handler, error) {
 		originalDirector(req)
 		req.Header.Del("Accept-Encoding")
 	}
+	queue := queue.NewQueue(256)
+	go queue.BatchWriter(s)
+
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if maxBytes <= 0 {
 			maxBytes = defaultMaxCapturedBytes
@@ -86,7 +91,6 @@ func New(targetURL string, maxBytes int, s *store.Store) (http.Handler, error) {
 		duration := time.Since(cw.start_time)
 
 		capture := store.Capture{
-			ID:          fmt.Sprintf("%d", time.Now().UnixNano()), // quick unique ID for Week 1
 			StartedAt:   cw.start_time.UnixMilli(),
 			Method:      r.Method,
 			Path:        r.URL.Path,
@@ -99,6 +103,15 @@ func New(targetURL string, maxBytes int, s *store.Store) (http.Handler, error) {
 			ResBody:     sql.NullString{String: cw.buf.String(), Valid: cw.buf.Len() > 0},
 			Fingerprint: "",
 		}
+
+		var err error
+		var UUID uuid.UUID
+		UUID, err = uuid.NewV7() // quick unique ID
+		if err != nil {
+			log.Printf("error generating unique ID: %v", err)
+			return
+		}
+		capture.ID = UUID.String()
 
 		queryJSON := "{}"
 		q := r.URL.Query()
@@ -115,14 +128,13 @@ func New(targetURL string, maxBytes int, s *store.Store) (http.Handler, error) {
 			capture.ResBody = sql.NullString{String: "", Valid: false}
 		}
 
-		if err := s.InsertCapture(capture); err != nil {
-			log.Printf("insert capture error: %v", err)
+		if ok := queue.Enqueue(capture); !ok {
+			log.Printf("failed to enqueue capture: %v", capture.ID)
 		}
 
-		log.Printf("%s %s?%s status=%d ttfb=%v duration=%v bytes=%d truncated=%v",
+		log.Printf("%s %s status=%d ttfb=%v duration=%v bytes=%d truncated=%v",
 			r.Method,
 			r.URL.Path,
-			r.URL.RawQuery,
 			cw.statusCode,
 			cw.ttfb,
 			duration,
